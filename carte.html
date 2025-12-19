@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Radar Jussieu - Live Tracking</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #map { height: 100vh; width: 100%; background: #000; }
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', monospace; }
+        
+        /* Panneau de coordonnées (HUD) */
+        .coords-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(0, 20, 0, 0.85);
+            color: #39ff14;
+            padding: 15px;
+            border: 2px solid #39ff14;
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(57, 255, 20, 0.4);
+            min-width: 220px;
+        }
+
+        .coords-title { font-weight: bold; border-bottom: 1px solid #39ff14; margin-bottom: 8px; }
+        .coords-value { font-size: 1.2em; color: #fff; text-shadow: 0 0 5px #39ff14; }
+
+        /* Point bleu ultra-lumineux */
+        .pulse-marker {
+            width: 15px; height: 15px;
+            background: #00f2ff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px #00f2ff, 0 0 30px #00f2ff;
+            animation: pulse 1s infinite;
+            border: 2px solid white;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="coords-panel">
+        <div class="coords-title">GPS_LIVE_FEED</div>
+        <div>LAT: <span id="lat-val" class="coords-value">0.00000</span></div>
+        <div>LON: <span id="lon-val" class="coords-value">0.00000</span></div>
+        <div style="font-size: 0.8em; margin-top: 5px;">STATUS: <span id="status-text">WAITING...</span></div>
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        var map = L.map('map', { zoomControl: false }).setView([48.8471, 2.3575], 18);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
+
+        var trailGlow = L.polyline([], { color: '#39ff14', weight: 10, opacity: 0.2 }).addTo(map);
+        var trailCore = L.polyline([], { color: '#39ff14', weight: 3, opacity: 0.8 }).addTo(map);
+
+        var pulseIcon = L.divIcon({ className: 'pulse-marker', iconSize: [15, 15] });
+        var userMarker = L.marker([0,0], {icon: pulseIcon}).addTo(map);
+
+        async function updateTrail() {
+            try {
+                const response = await fetch('http://localhost:5000/path');
+                const data = await response.json();
+                
+                if (data && data.length > 0) {
+                    const coords = data.map(p => [parseFloat(p.lat), parseFloat(p.lon)]);
+                    const lastPos = coords[coords.length - 1];
+                    
+                    // 1. Mettre à jour les textes Latitude et Longitude
+                    document.getElementById('lat-val').innerText = lastPos[0].toFixed(5);
+                    document.getElementById('lon-val').innerText = lastPos[1].toFixed(5);
+                    document.getElementById('status-text').innerText = "TRACKING_ACTIVE";
+                    document.getElementById('status-text').style.color = "#39ff14";
+
+                    // 2. Mettre à jour la carte
+                    trailGlow.setLatLngs(coords);
+                    trailCore.setLatLngs(coords);
+                    userMarker.setLatLng(lastPos);
+                    map.panTo(lastPos, { animate: true, duration: 1 });
+                }
+            } catch (err) { 
+                document.getElementById('status-text').innerText = "LINK_LOST";
+                document.getElementById('status-text').style.color = "red";
+            }
+        }
+
+        setInterval(updateTrail, 2000);
+    </script>
+</body>
+</html>
