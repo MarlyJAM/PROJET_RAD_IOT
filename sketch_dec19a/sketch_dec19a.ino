@@ -9,7 +9,7 @@ const char* PASS = "wdil1507";
 const char* SERVER_URL = "http://10.232.110.84:5000/geolocate";
 
 // ---- Paramètres améliorés ----
-const int MAX_APS = 20;      // nombre de points envoyés
+const int MAX_APS = 5;      // nombre de points envoyés
 const int RSSI_MIN = -100;   // accepte tous les APs
 const unsigned long SCAN_INTERVAL = 10000; // intervalle entre scans
 
